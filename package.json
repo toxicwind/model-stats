@@ -1,0 +1,108 @@
+# Tau Model Statistics & Fallback System
+
+## Overview
+Create a product that collects model statistics (success rates, latency, context utilization, error patterns) and dynamically reorders `retry.fallbackChains` in `~/.tau/agent/config.yml` based on comprehensive model metrics.
+
+## Architecture
+
+### 1. Statistics Collector (`model-stats-collector`)
+- Runs as a pitchfork daemon
+- Collects statistics from model endpoints every 6 minutes
+- Metrics collected:
+  - Success rate (completed completions / total requests)
+  - p50, p95 latency
+  - Context utilization (prompt tokens / max tokens)
+  - Error type distribution (401, 402, 403, 500, etc.)
+  - Token efficiency (output tokens / input tokens)
+- Stores results in shared state
+
+### 2. Fallback Reorderer (`fallback-reorderer`)
+- Reads statistics data
+- Scores models by comprehensive metric
+- Reorders fallback chains by score (best first)
+- Updates `~/.tau/agent/config.yml` atomically
+
+### 3. Shared State
+- Location: `~/.tau/model-stats.json`
+- Schema tracks per-model metrics over time
+
+## Metrics Collected
+
+### Per-Model Statistics
+```json
+{
+  "freeinference/glm-5.3-flash": {
+    "successRate": 0.95,
+    "p50LatencyMs": 800,
+    "p95LatencyMs": 1500,
+    "contextUtilization": 0.65,
+    "errorDistribution": { "401": 2, "429": 1, "500": 0 },
+    "tokenEfficiency": 1.2,
+    "lastPolled": "2026-11-03T..."
+  }
+}
+```
+
+### Scoring Function
+Models are scored by weighted combination:
+```
+score = w1 * successRate + w2 * (1 - p50LatencyMs / maxLatency) + w3 * contextUtilization + w4 * tokenEfficiency
+```
+
+### Fallback Chain Reordering
+Chains are reordered by individual model scores, preserving chain structure.
+
+## Implementation Plan
+
+### Step 1: Create Product Structure
+```
+/home/toxic/pens/barn/products/model-stats/
+├── package.json
+├── src/
+│   ├── collector.ts       # 6-min polling loop
+│   ├── metrics.ts         # Metrics collection & scoring
+│   ├── config-updater.ts  # Atomic config.yml updates
+│   └── index.ts           # Main entry
+├── pitchfork.toml         # Daemon definition
+└── test/
+```
+
+### Step 2: Statistics Collection
+- For each model in `modelRoles` + `retry.fallbackChains`
+- Send lightweight completion (1 token)
+- Measure: latency, success/failure, context tokens used, output tokens
+- Categorize errors
+- Accumulate metrics over time (sliding window)
+
+### Step 3: Scoring & Reordering
+- Score each model by comprehensive metric
+- Reorder fallback chains by score
+- Preserve chain structure and names
+- Write config atomically
+
+### Step 4: Pitchfork Integration
+```toml
+[daemons.model-stats]
+command = "bun run /home/toxic/pens/barn/products/model-stats/src/index.ts"
+dir = "/home/toxic/pens/barn/products/model-stats"
+auto = true
+restart = "always"
+```
+
+### Step 5: Tau Config Reload
+- After config update, signal tau to reload config
+
+## Key Differences from Latency-Only System
+
+| Aspect | Latency-Only | Comprehensive Stats |
+|--------|-------------|---------------------|
+| Success rate | Not tracked | Tracked |
+| Error types | Not tracked | Tracked (401, 429, 500, etc.) |
+| Context utilization | Not tracked | Tracked |
+| Token efficiency | Not tracked | Tracked |
+| Scoring | Single metric (latency) | Multi-metric weighted |
+| Robustness | Fragile | Comprehensive |
+
+## Implementation
+
+Let me create the actual product now.
