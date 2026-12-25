@@ -1,0 +1,17 @@
+# Bazel workspace rc — fleet scaffold (Beast opt-in).
+common --enable_platform_specific_config
+common --workspace_status_command=/home/toxic/pens/flux/product/beast/config/pens/workspace_status.sh
+build --remote_local_fallback
+
+# Beast (emergent 2026-11): opt-in via `--config=beast`.
+build:beast --bes_backend=grpc://127.0.0.1:25218
+build:beast --bes_results_url=http://127.0.0.1:25217/invocation/
+common:beast --remote_cache=grpc://127.0.0.1:25218
+build:beast --remote_executor=grpc://127.0.0.1:25155
+build:beast --remote_cache_compression
+build:beast --remote_downloader=grpc://127.0.0.1:25218
+build:beast --remote_timeout=3600
+build:beast --remote_upload_local_results=true
+build:beast --remote_local_fallback
+
+try-import %workspace%/.bazelrc.user

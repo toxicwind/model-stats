@@ -1,15 +1,20 @@
-# Bazel workspace rc — fleet scaffold (BuildBuddy opt-in).
+# Bazel workspace rc - fleet scaffold (Amber default; Beast compat alias).
 common --enable_platform_specific_config
-build --remote_local_fallback
+common --workspace_status_command=/home/toxic/pens/flux/product/amber/config/pens/workspace_status.sh
+build --config=amber
 
-# BuildBuddy (emergent 2026-11): opt-in via `--config=buildbuddy`.
-build:buildbuddy --bes_backend=grpc://127.0.0.1:25218
-build:buildbuddy --bes_results_url=http://127.0.0.1:25218/invocation/
-common:buildbuddy --remote_cache=grpc://127.0.0.1:25218
-build:buildbuddy --remote_cache_compression
-build:buildbuddy --remote_downloader=grpc://127.0.0.1:25218
-build:buildbuddy --remote_timeout=3600
-build:buildbuddy --remote_upload_local_results=true
-build:buildbuddy --remote_local_fallback
+# Amber (canonical REAPI cache/BES + NativeLink execution; default build).
+build:amber --bes_backend=grpc://127.0.0.1:25218
+build:amber --bes_results_url=http://127.0.0.1:25217/invocation/
+common:amber --remote_cache=grpc://127.0.0.1:25218
+build:amber --remote_executor=grpc://127.0.0.1:25155
+build:amber --remote_cache_compression
+build:amber --experimental_remote_downloader=grpc://127.0.0.1:25218
+build:amber --remote_timeout=3600
+build:amber --remote_upload_local_results=true
+build:amber --remote_local_fallback
+
+# Backward-compatible alias (deprecated; prefer default or --config=amber).
+common:beast --config=amber
 
 try-import %workspace%/.bazelrc.user
